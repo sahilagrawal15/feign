@@ -35,13 +35,47 @@ public class UriUtils {
    * @return {@literal true} if the value is already pct-encoded
    */
   public static boolean isEncoded(String value, Charset charset) {
-    for (byte b : value.getBytes(charset)) {
-      if (!isUnreserved((char) b) && b != '%') {
-        /* break if there are any unreserved character */
+    if (value == null || value.isEmpty()) {
+      return false;
+    }
+    byte[] bytes = value.getBytes(charset);
+    int length = bytes.length;
+    boolean hasEncodedSequence = false;
+
+    for (int i = 0; i < length; i++) {
+      byte b = bytes[i];
+      char c = (char) b;
+
+      if (isUnreserved(c)) {
+        // Unreserved characters are fine
+        continue;
+      }
+
+      if (c == '%') {
+        // Check if this is a valid pct-encoded sequence
+        if (i + 2 < length) {
+          char next1 = (char) bytes[i + 1];
+          char next2 = (char) bytes[i + 2];
+          if (isHexDigit(next1) && isHexDigit(next2)) {
+            // Valid pct-encoded sequence, skip the two hex digits
+            i += 2;
+            hasEncodedSequence = true;
+            continue;
+          }
+        }
+        // Not a valid pct-encoded sequence, so the string is not fully encoded
         return false;
       }
+
+      // Any other character means it's not an encoded string
+      return false;
     }
-    return PCT_ENCODED_PATTERN.matcher(value).find();
+
+    return hasEncodedSequence;
+  }
+
+  private static boolean isHexDigit(char c) {
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
   }
 
   /**
